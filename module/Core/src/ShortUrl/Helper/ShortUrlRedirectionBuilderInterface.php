@@ -14,4 +14,11 @@ interface ShortUrlRedirectionBuilderInterface
         ServerRequestInterface $request,
         string|null $extraPath = null,
     ): string;
+
+    public function buildCachedShortUrlRedirect(
+        string $longUrl,
+        bool $forwardQuery,
+        ServerRequestInterface $request,
+        string|null $extraPath = null,
+    ): string;
 }

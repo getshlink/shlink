@@ -11,6 +11,9 @@ use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Psr\SimpleCache\CacheInterface;
+use Shlinkio\Shlink\Core\Config\Options\ShortUrlCacheOptions;
+use Shlinkio\Shlink\Core\Config\Options\UrlShortenerOptions;
 use Shlinkio\Shlink\Core\Model\DeviceType;
 use Shlinkio\Shlink\Core\RedirectRule\Entity\RedirectCondition;
 use Shlinkio\Shlink\Core\RedirectRule\Entity\ShortUrlRedirectRule;
@@ -19,6 +22,7 @@ use Shlinkio\Shlink\Core\RedirectRule\Model\RedirectConditionType;
 use Shlinkio\Shlink\Core\RedirectRule\Model\RedirectRuleData;
 use Shlinkio\Shlink\Core\RedirectRule\Model\RedirectRulesData;
 use Shlinkio\Shlink\Core\RedirectRule\ShortUrlRedirectRuleService;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\ShortUrlRedirectCache;
 use Shlinkio\Shlink\Core\ShortUrl\Entity\ShortUrl;
 
 class ShortUrlRedirectRuleServiceTest extends TestCase
@@ -30,7 +34,14 @@ class ShortUrlRedirectRuleServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->em = $this->createMock(EntityManagerInterface::class);
-        $this->ruleService = new ShortUrlRedirectRuleService($this->em);
+        $this->ruleService = new ShortUrlRedirectRuleService(
+            $this->em,
+            new ShortUrlRedirectCache(
+                $this->createStub(CacheInterface::class),
+                new ShortUrlCacheOptions(enabled: false),
+                new UrlShortenerOptions(),
+            ),
+        );
     }
 
     #[Test]

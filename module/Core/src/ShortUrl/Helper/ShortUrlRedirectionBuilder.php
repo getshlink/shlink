@@ -28,8 +28,31 @@ readonly class ShortUrlRedirectionBuilder implements ShortUrlRedirectionBuilderI
         ServerRequestInterface $request,
         string|null $extraPath = null,
     ): string {
-        $uri = new Uri($this->redirectionResolver->resolveLongUrl($shortUrl, $request));
-        $shouldForwardQuery = $shortUrl->forwardQuery;
+        return $this->buildRedirect(
+            $this->redirectionResolver->resolveLongUrl($shortUrl, $request),
+            $shortUrl->forwardQuery,
+            $request,
+            $extraPath,
+        );
+    }
+
+    #[Override]
+    public function buildCachedShortUrlRedirect(
+        string $longUrl,
+        bool $forwardQuery,
+        ServerRequestInterface $request,
+        string|null $extraPath = null,
+    ): string {
+        return $this->buildRedirect($longUrl, $forwardQuery, $request, $extraPath);
+    }
+
+    private function buildRedirect(
+        string $longUrl,
+        bool $forwardQuery,
+        ServerRequestInterface $request,
+        string|null $extraPath,
+    ): string {
+        $uri = new Uri($longUrl);
         $baseQueryString = $uri->getQuery();
         $basePath = $uri->getPath();
 
@@ -40,7 +63,7 @@ readonly class ShortUrlRedirectionBuilder implements ShortUrlRedirectionBuilderI
 
         return $uri
             ->withQuery(
-                $shouldForwardQuery ? $this->resolveQuery($baseQueryString, $currentQuery) : $baseQueryString,
+                $forwardQuery ? $this->resolveQuery($baseQueryString, $currentQuery) : $baseQueryString,
             )
             ->withPath($this->resolvePath($basePath, $extraPath))
             ->__toString();

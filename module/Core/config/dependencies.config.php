@@ -8,6 +8,7 @@ use CuyZ\Valinor\MapperBuilder;
 use Laminas\ServiceManager\AbstractFactory\ConfigAbstractFactory;
 use Laminas\ServiceManager\Factory\InvokableFactory;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\SimpleCache\CacheInterface;
 use Shlinkio\Shlink\Common\Doctrine\EntityRepositoryFactory;
 use Shlinkio\Shlink\Core\Config\Options\NotFoundRedirectOptions;
 use Shlinkio\Shlink\Core\Geolocation\GeolocationDbUpdater;
@@ -37,6 +38,7 @@ return [
             Config\Options\DeleteShortUrlsOptions::class => [Config\Options\DeleteShortUrlsOptions::class, 'fromEnv'],
             Config\Options\NotFoundRedirectOptions::class => [Config\Options\NotFoundRedirectOptions::class, 'fromEnv'],
             Config\Options\RedirectOptions::class => [Config\Options\RedirectOptions::class, 'fromEnv'],
+            Config\Options\ShortUrlCacheOptions::class => [Config\Options\ShortUrlCacheOptions::class, 'fromEnv'],
             Config\Options\UrlShortenerOptions::class => [Config\Options\UrlShortenerOptions::class, 'fromEnv'],
             Config\Options\TrackingOptions::class => [Config\Options\TrackingOptions::class, 'fromEnv'],
             Config\Options\RabbitMqOptions::class => [Config\Options\RabbitMqOptions::class, 'fromEnv'],
@@ -52,6 +54,9 @@ return [
             ShortUrl\ShortUrlListService::class => ConfigAbstractFactory::class,
             ShortUrl\DeleteShortUrlService::class => ConfigAbstractFactory::class,
             ShortUrl\ShortUrlResolver::class => ConfigAbstractFactory::class,
+            ShortUrl\Cache\ShortUrlRedirectCache::class => ConfigAbstractFactory::class,
+            ShortUrl\Cache\ShortUrlRedirectLookup::class => ConfigAbstractFactory::class,
+            ShortUrl\Cache\ShortUrlCacheInvalidationListener::class => ConfigAbstractFactory::class,
             ShortUrl\ShortUrlVisitsDeleter::class => ConfigAbstractFactory::class,
             ShortUrl\Helper\ShortCodeUniquenessHelper::class => ConfigAbstractFactory::class,
             ShortUrl\Resolver\PersistenceShortUrlRelationResolver::class => ConfigAbstractFactory::class,
@@ -180,6 +185,7 @@ return [
             Config\Options\DeleteShortUrlsOptions::class,
             ShortUrl\ShortUrlResolver::class,
             ShortUrl\Repository\ExpiredShortUrlsRepository::class,
+            ShortUrl\Cache\ShortUrlRedirectCache::class,
         ],
         ShortUrl\ShortUrlResolver::class => [
             ShortUrl\Repository\ShortUrlRepository::class,
@@ -204,16 +210,29 @@ return [
 
         Config\NotFoundRedirectResolver::class => [Util\RedirectResponseHelper::class, 'Logger_Shlink'],
 
-        RedirectRule\ShortUrlRedirectRuleService::class => ['em'],
+        RedirectRule\ShortUrlRedirectRuleService::class => ['em', ShortUrl\Cache\ShortUrlRedirectCache::class],
         RedirectRule\ShortUrlRedirectionResolver::class => [RedirectRule\ShortUrlRedirectRuleService::class],
 
-        Action\RedirectAction::class => [
+        ShortUrl\Cache\ShortUrlRedirectCache::class => [
+            CacheInterface::class,
+            Config\Options\ShortUrlCacheOptions::class,
+            Config\Options\UrlShortenerOptions::class,
+        ],
+        ShortUrl\Cache\ShortUrlRedirectLookup::class => [
             ShortUrl\ShortUrlResolver::class,
+            ShortUrl\Cache\ShortUrlRedirectCache::class,
+            RedirectRule\ShortUrlRedirectRuleService::class,
+            'em',
+        ],
+        ShortUrl\Cache\ShortUrlCacheInvalidationListener::class => [ShortUrl\Cache\ShortUrlRedirectCache::class],
+
+        Action\RedirectAction::class => [
+            ShortUrl\Cache\ShortUrlRedirectLookup::class,
             Visit\RequestTracker::class,
             ShortUrl\Helper\ShortUrlRedirectionBuilder::class,
             Util\RedirectResponseHelper::class,
         ],
-        Action\PixelAction::class => [ShortUrl\ShortUrlResolver::class, Visit\RequestTracker::class],
+        Action\PixelAction::class => [ShortUrl\Cache\ShortUrlRedirectLookup::class, Visit\RequestTracker::class],
         Action\RobotsAction::class => [Crawling\CrawlingHelper::class, Config\Options\RobotsOptions::class],
 
         ShortUrl\Resolver\PersistenceShortUrlRelationResolver::class => [
@@ -236,7 +255,7 @@ return [
         ],
         ShortUrl\Transformer\ShortUrlDataTransformer::class => [ShortUrl\Helper\ShortUrlStringifier::class],
         ShortUrl\Middleware\ExtraPathRedirectMiddleware::class => [
-            ShortUrl\ShortUrlResolver::class,
+            ShortUrl\Cache\ShortUrlRedirectLookup::class,
             Visit\RequestTracker::class,
             ShortUrl\Helper\ShortUrlRedirectionBuilder::class,
             Util\RedirectResponseHelper::class,

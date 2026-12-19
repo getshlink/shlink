@@ -18,6 +18,7 @@ use function sprintf;
 use const Shlinkio\Shlink\DEFAULT_REDIRECT_CACHE_LIFETIME;
 use const Shlinkio\Shlink\DEFAULT_REDIRECT_STATUS_CODE;
 use const Shlinkio\Shlink\DEFAULT_SHORT_CODES_LENGTH;
+use const Shlinkio\Shlink\DEFAULT_SHORT_URL_CACHE_TTL;
 
 enum EnvVars: string
 {
@@ -64,6 +65,8 @@ enum EnvVars: string
     case REDIRECT_STATUS_CODE = 'REDIRECT_STATUS_CODE';
     case REDIRECT_CACHE_LIFETIME = 'REDIRECT_CACHE_LIFETIME';
     case REDIRECT_CACHE_VISIBILITY = 'REDIRECT_CACHE_VISIBILITY';
+    case SHORT_URL_CACHE_ENABLED = 'SHORT_URL_CACHE_ENABLED';
+    case SHORT_URL_CACHE_TTL = 'SHORT_URL_CACHE_TTL';
     case BASE_PATH = 'BASE_PATH';
     case SHORT_URL_TRAILING_SLASH = 'SHORT_URL_TRAILING_SLASH';
     case SHORT_URL_MODE = 'SHORT_URL_MODE';
@@ -147,6 +150,8 @@ enum EnvVars: string
             self::RABBITMQ_VHOST => '/',
             self::REDIRECT_STATUS_CODE => DEFAULT_REDIRECT_STATUS_CODE->value,
             self::REDIRECT_CACHE_LIFETIME => DEFAULT_REDIRECT_CACHE_LIFETIME,
+            self::SHORT_URL_CACHE_ENABLED => false,
+            self::SHORT_URL_CACHE_TTL => DEFAULT_SHORT_URL_CACHE_TTL,
             self::ANONYMIZE_REMOTE_ADDR, self::TRACK_ORPHAN_VISITS => true,
             self::DISABLE_TRACKING,
             self::DISABLE_IP_TRACKING,

@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com), and this 
 
 ## [Unreleased]
 ### Added
-* *Nothing*
+* [#2734](https://github.com/getshlink/shlink/issues/2734) Add an optional short URL redirect cache, enabled with `SHORT_URL_CACHE_ENABLED` and `SHORT_URL_CACHE_TTL`.
+
+  When enabled, redirects for short URLs without redirect rules or a visit limit reuse a cached long URL for the configured TTL, and still record the visit. The cache is disabled by default, so existing installations keep the current redirect behavior.
 
 ### Changed
 * *Nothing*

@@ -54,11 +54,17 @@ final class ShortUrlVisitsCountTracker
         }
         $visit = $entity;
 
-        // The short URL is not persisted yet or this is an orphan visit
-        $shortUrlId = $visit->shortUrl?->getId();
+        // The short URL is not persisted yet or this is an orphan visit.
+        // Read the identifier from Doctrine so a cached redirect reference is not loaded from the database.
+        $shortUrl = $visit->shortUrl;
+        if ($shortUrl === null) {
+            return;
+        }
+        $shortUrlId = $em->getUnitOfWork()->getSingleIdentifierValue($shortUrl);
         if ($shortUrlId === null || $shortUrlId === '') {
             return;
         }
+        $shortUrlId = (string) $shortUrlId;
 
         $isBot = $visit->potentialBot;
         $conn = $em->getConnection();

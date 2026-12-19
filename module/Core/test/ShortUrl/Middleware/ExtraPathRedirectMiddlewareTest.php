@@ -23,11 +23,12 @@ use Shlinkio\Shlink\Core\Config\Options\ExtraPathMode;
 use Shlinkio\Shlink\Core\Config\Options\UrlShortenerOptions;
 use Shlinkio\Shlink\Core\ErrorHandler\Model\NotFoundType;
 use Shlinkio\Shlink\Core\Exception\ShortUrlNotFoundException;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\RedirectTarget;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\ShortUrlRedirectLookup;
 use Shlinkio\Shlink\Core\ShortUrl\Entity\ShortUrl;
 use Shlinkio\Shlink\Core\ShortUrl\Helper\ShortUrlRedirectionBuilderInterface;
 use Shlinkio\Shlink\Core\ShortUrl\Middleware\ExtraPathRedirectMiddleware;
 use Shlinkio\Shlink\Core\ShortUrl\Model\ShortUrlIdentifier;
-use Shlinkio\Shlink\Core\ShortUrl\ShortUrlResolverInterface;
 use Shlinkio\Shlink\Core\Util\RedirectResponseHelperInterface;
 use Shlinkio\Shlink\Core\Visit\RequestTrackerInterface;
 
@@ -38,7 +39,7 @@ use const Shlinkio\Shlink\REDIRECT_URL_REQUEST_ATTRIBUTE;
 
 class ExtraPathRedirectMiddlewareTest extends TestCase
 {
-    private MockObject&ShortUrlResolverInterface $resolver;
+    private MockObject&ShortUrlRedirectLookup $redirectLookup;
     private MockObject&RequestTrackerInterface $requestTracker;
     private MockObject&ShortUrlRedirectionBuilderInterface $redirectionBuilder;
     private MockObject&RedirectResponseHelperInterface $redirectResponseHelper;
@@ -47,7 +48,7 @@ class ExtraPathRedirectMiddlewareTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        $this->resolver = $this->createMock(ShortUrlResolverInterface::class);
+        $this->redirectLookup = $this->createMock(ShortUrlRedirectLookup::class);
         $this->requestTracker = $this->createMock(RequestTrackerInterface::class);
         $this->redirectionBuilder = $this->createMock(ShortUrlRedirectionBuilderInterface::class);
         $this->redirectResponseHelper = $this->createMock(RedirectResponseHelperInterface::class);
@@ -65,7 +66,7 @@ class ExtraPathRedirectMiddlewareTest extends TestCase
             multiSegmentSlugsEnabled: $multiSegmentEnabled,
             extraPathMode: $appendExtraPath ? ExtraPathMode::APPEND : ExtraPathMode::DEFAULT,
         );
-        $this->resolver->expects($this->never())->method('resolveEnabledShortUrl');
+        $this->redirectLookup->expects($this->never())->method('resolveRedirect');
         $this->requestTracker->expects($this->never())->method('trackIfApplicable');
         $this->redirectionBuilder->expects($this->never())->method('buildShortUrlRedirect');
         $this->redirectResponseHelper->expects($this->never())->method('buildRedirectResponse');
@@ -126,9 +127,9 @@ class ExtraPathRedirectMiddlewareTest extends TestCase
             ->withAttribute(NotFoundType::class, $type)
             ->withUri(new Uri('/shortCode/bar/baz'));
 
-        $this->resolver
+        $this->redirectLookup
             ->expects($this->exactly($expectedResolveCalls))
-            ->method('resolveEnabledShortUrl')
+            ->method('resolveRedirect')
             ->with(
                 $this->callback(static fn (ShortUrlIdentifier $id) => str_starts_with($id->shortCode, 'shortCode')),
             )
@@ -163,16 +164,16 @@ class ExtraPathRedirectMiddlewareTest extends TestCase
         $shortUrl = ShortUrl::withLongUrl('https://longUrl');
 
         $currentIteration = 1;
-        $this->resolver
+        $this->redirectLookup
             ->expects($this->exactly($expectedResolveCalls))
-            ->method('resolveEnabledShortUrl')
+            ->method('resolveRedirect')
             ->with(
                 $this->callback(static fn (ShortUrlIdentifier $id) => str_starts_with($id->shortCode, 'shortCode')),
             )
             ->willReturnCallback(
-                static function () use ($shortUrl, &$currentIteration, $expectedResolveCalls): ShortUrl {
+                static function () use ($shortUrl, &$currentIteration, $expectedResolveCalls): RedirectTarget {
                     if ($expectedResolveCalls === $currentIteration) {
-                        return $shortUrl;
+                        return new RedirectTarget($shortUrl);
                     }
 
                     $currentIteration++;
@@ -217,7 +218,7 @@ class ExtraPathRedirectMiddlewareTest extends TestCase
     private function middleware(UrlShortenerOptions|null $options = null): ExtraPathRedirectMiddleware
     {
         return new ExtraPathRedirectMiddleware(
-            $this->resolver,
+            $this->redirectLookup,
             $this->requestTracker,
             $this->redirectionBuilder,
             $this->redirectResponseHelper,

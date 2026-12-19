@@ -9,12 +9,12 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shlinkio\Shlink\Common\Response\PixelResponse;
-use Shlinkio\Shlink\Core\ShortUrl\Entity\ShortUrl;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\RedirectTarget;
 
 class PixelAction extends AbstractTrackingAction
 {
     #[Override]
-    protected function createSuccessResp(ShortUrl $shortUrl, ServerRequestInterface $request): ResponseInterface
+    protected function createSuccessResp(RedirectTarget $target, ServerRequestInterface $request): ResponseInterface
     {
         return new PixelResponse();
     }

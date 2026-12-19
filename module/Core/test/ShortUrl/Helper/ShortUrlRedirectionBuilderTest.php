@@ -151,4 +151,19 @@ class ShortUrlRedirectionBuilderTest extends TestCase
 
         self::assertEquals($longUrl, $result);
     }
+
+    #[Test]
+    public function buildCachedShortUrlRedirectDoesNotResolveRules(): void
+    {
+        $request = ServerRequestFactory::fromGlobals()->withUri(new Uri()->withQuery('foo=bar'));
+        $this->redirectionResolver->expects($this->never())->method('resolveLongUrl');
+
+        $result = $this->redirectionBuilder->buildCachedShortUrlRedirect(
+            'https://example.com/foo/bar?some=thing',
+            true,
+            $request,
+        );
+
+        self::assertEquals('https://example.com/foo/bar?some=thing&foo=bar', $result);
+    }
 }

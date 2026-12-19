@@ -14,9 +14,9 @@ use Shlinkio\Shlink\Core\Config\Options\ExtraPathMode;
 use Shlinkio\Shlink\Core\Config\Options\UrlShortenerOptions;
 use Shlinkio\Shlink\Core\ErrorHandler\Model\NotFoundType;
 use Shlinkio\Shlink\Core\Exception\ShortUrlNotFoundException;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\ShortUrlRedirectLookup;
 use Shlinkio\Shlink\Core\ShortUrl\Helper\ShortUrlRedirectionBuilderInterface;
 use Shlinkio\Shlink\Core\ShortUrl\Model\ShortUrlIdentifier;
-use Shlinkio\Shlink\Core\ShortUrl\ShortUrlResolverInterface;
 use Shlinkio\Shlink\Core\Util\RedirectResponseHelperInterface;
 use Shlinkio\Shlink\Core\Visit\RequestTrackerInterface;
 
@@ -32,7 +32,7 @@ use const Shlinkio\Shlink\REDIRECT_URL_REQUEST_ATTRIBUTE;
 readonly class ExtraPathRedirectMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private ShortUrlResolverInterface $resolver,
+        private ShortUrlRedirectLookup $redirectLookup,
         private RequestTrackerInterface $requestTracker,
         private ShortUrlRedirectionBuilderInterface $redirectionBuilder,
         private RedirectResponseHelperInterface $redirectResponseHelper,
@@ -79,14 +79,25 @@ readonly class ExtraPathRedirectMiddleware implements MiddlewareInterface
         $identifier = ShortUrlIdentifier::fromShortCodeAndDomain($potentialShortCode, $uri->getAuthority());
 
         try {
-            $shortUrl = $this->resolver->resolveEnabledShortUrl($identifier);
-            $longUrl = $this->redirectionBuilder->buildShortUrlRedirect(
-                $shortUrl,
-                $request,
-                $this->urlShortenerOptions->extraPathMode === ExtraPathMode::APPEND ? $extraPath : null,
-            );
+            $target = $this->redirectLookup->resolveRedirect($identifier);
+            $extraPathToAppend = $this->urlShortenerOptions->extraPathMode === ExtraPathMode::APPEND
+                ? $extraPath
+                : null;
+            $cachedLongUrl = $target->cachedLongUrl;
+            $longUrl = $cachedLongUrl !== null
+                ? $this->redirectionBuilder->buildCachedShortUrlRedirect(
+                    $cachedLongUrl,
+                    $target->cachedForwardQuery ?? true,
+                    $request,
+                    $extraPathToAppend,
+                )
+                : $this->redirectionBuilder->buildShortUrlRedirect(
+                    $target->shortUrl,
+                    $request,
+                    $extraPathToAppend,
+                );
             $this->requestTracker->trackIfApplicable(
-                $shortUrl,
+                $target->shortUrl,
                 $request->withAttribute(REDIRECT_URL_REQUEST_ATTRIBUTE, $longUrl),
             );
 

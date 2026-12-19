@@ -12,9 +12,9 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shlinkio\Shlink\Core\Exception\ShortUrlNotFoundException;
-use Shlinkio\Shlink\Core\ShortUrl\Entity\ShortUrl;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\RedirectTarget;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\ShortUrlRedirectLookup;
 use Shlinkio\Shlink\Core\ShortUrl\Model\ShortUrlIdentifier;
-use Shlinkio\Shlink\Core\ShortUrl\ShortUrlResolverInterface;
 use Shlinkio\Shlink\Core\Visit\RequestTrackerInterface;
 
 use const Shlinkio\Shlink\REDIRECT_URL_REQUEST_ATTRIBUTE;
@@ -22,7 +22,7 @@ use const Shlinkio\Shlink\REDIRECT_URL_REQUEST_ATTRIBUTE;
 abstract class AbstractTrackingAction implements MiddlewareInterface, RequestMethodInterface
 {
     public function __construct(
-        private readonly ShortUrlResolverInterface $urlResolver,
+        private readonly ShortUrlRedirectLookup $redirectLookup,
         private readonly RequestTrackerInterface $requestTracker,
     ) {}
 
@@ -32,9 +32,9 @@ abstract class AbstractTrackingAction implements MiddlewareInterface, RequestMet
         $identifier = ShortUrlIdentifier::fromRedirectRequest($request);
 
         try {
-            $shortUrl = $this->urlResolver->resolveEnabledShortUrl($identifier);
-            $response = $this->createSuccessResp($shortUrl, $request);
-            $this->requestTracker->trackIfApplicable($shortUrl, $request->withAttribute(
+            $target = $this->redirectLookup->resolveRedirect($identifier);
+            $response = $this->createSuccessResp($target, $request);
+            $this->requestTracker->trackIfApplicable($target->shortUrl, $request->withAttribute(
                 REDIRECT_URL_REQUEST_ATTRIBUTE,
                 $response->hasHeader('Location') ? $response->getHeaderLine('Location') : null,
             ));
@@ -46,7 +46,7 @@ abstract class AbstractTrackingAction implements MiddlewareInterface, RequestMet
     }
 
     abstract protected function createSuccessResp(
-        ShortUrl $shortUrl,
+        RedirectTarget $target,
         ServerRequestInterface $request,
     ): ResponseInterface;
 

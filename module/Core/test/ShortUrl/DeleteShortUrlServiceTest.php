@@ -12,8 +12,12 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Psr\SimpleCache\CacheInterface;
 use Shlinkio\Shlink\Core\Config\Options\DeleteShortUrlsOptions;
+use Shlinkio\Shlink\Core\Config\Options\ShortUrlCacheOptions;
+use Shlinkio\Shlink\Core\Config\Options\UrlShortenerOptions;
 use Shlinkio\Shlink\Core\Exception\DeleteShortUrlException;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\ShortUrlRedirectCache;
 use Shlinkio\Shlink\Core\ShortUrl\DeleteShortUrlService;
 use Shlinkio\Shlink\Core\ShortUrl\Entity\ShortUrl;
 use Shlinkio\Shlink\Core\ShortUrl\Model\ExpiredShortUrlsConditions;
@@ -143,6 +147,11 @@ class DeleteShortUrlServiceTest extends TestCase
             ),
             $this->urlResolver,
             $this->expiredShortUrlsRepository,
+            new ShortUrlRedirectCache(
+                $this->createStub(CacheInterface::class),
+                new ShortUrlCacheOptions(enabled: false),
+                new UrlShortenerOptions(),
+            ),
         );
     }
 }

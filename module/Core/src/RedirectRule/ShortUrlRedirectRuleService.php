@@ -10,6 +10,7 @@ use Override;
 use Shlinkio\Shlink\Core\RedirectRule\Entity\RedirectCondition;
 use Shlinkio\Shlink\Core\RedirectRule\Entity\ShortUrlRedirectRule;
 use Shlinkio\Shlink\Core\RedirectRule\Model\RedirectRulesData;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\ShortUrlRedirectCache;
 use Shlinkio\Shlink\Core\ShortUrl\Entity\ShortUrl;
 
 use function array_map;
@@ -17,7 +18,10 @@ use function Shlinkio\Shlink\Core\ArrayUtils\map;
 
 readonly class ShortUrlRedirectRuleService implements ShortUrlRedirectRuleServiceInterface
 {
-    public function __construct(private EntityManagerInterface $em) {}
+    public function __construct(
+        private EntityManagerInterface $em,
+        private ShortUrlRedirectCache $cache,
+    ) {}
 
     /** @inheritDoc */
     #[Override]
@@ -46,6 +50,7 @@ readonly class ShortUrlRedirectRuleService implements ShortUrlRedirectRuleServic
         }
 
         $this->doSetRulesForShortUrl($shortUrl, $rules);
+        $this->cache->forget($shortUrl);
         return $rules;
     }
 
@@ -63,6 +68,7 @@ readonly class ShortUrlRedirectRuleService implements ShortUrlRedirectRuleServic
         });
 
         $this->doSetRulesForShortUrl($shortUrl, $normalizedAndDetachedRules);
+        $this->cache->forget($shortUrl);
     }
 
     /**

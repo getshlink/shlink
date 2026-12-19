@@ -13,10 +13,11 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shlinkio\Shlink\Core\Action\RedirectAction;
 use Shlinkio\Shlink\Core\Exception\ShortUrlNotFoundException;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\RedirectTarget;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\ShortUrlRedirectLookup;
 use Shlinkio\Shlink\Core\ShortUrl\Entity\ShortUrl;
 use Shlinkio\Shlink\Core\ShortUrl\Helper\ShortUrlRedirectionBuilderInterface;
 use Shlinkio\Shlink\Core\ShortUrl\Model\ShortUrlIdentifier;
-use Shlinkio\Shlink\Core\ShortUrl\ShortUrlResolverInterface;
 use Shlinkio\Shlink\Core\Util\RedirectResponseHelperInterface;
 use Shlinkio\Shlink\Core\Visit\RequestTrackerInterface;
 
@@ -27,24 +28,24 @@ class RedirectActionTest extends TestCase
     private const string LONG_URL = 'https://domain.com/foo/bar?some=thing';
 
     private RedirectAction $action;
-    private MockObject&ShortUrlResolverInterface $urlResolver;
+    private MockObject&ShortUrlRedirectLookup $redirectLookup;
     private MockObject&RequestTrackerInterface $requestTracker;
+    private ShortUrlRedirectionBuilderInterface&MockObject $redirectBuilder;
     private MockObject&RedirectResponseHelperInterface $redirectRespHelper;
 
     #[Override]
     protected function setUp(): void
     {
-        $this->urlResolver = $this->createMock(ShortUrlResolverInterface::class);
+        $this->redirectLookup = $this->createMock(ShortUrlRedirectLookup::class);
         $this->requestTracker = $this->createMock(RequestTrackerInterface::class);
+        $this->redirectBuilder = $this->createMock(ShortUrlRedirectionBuilderInterface::class);
+        $this->redirectBuilder->method('buildShortUrlRedirect')->willReturn(self::LONG_URL);
         $this->redirectRespHelper = $this->createMock(RedirectResponseHelperInterface::class);
 
-        $redirectBuilder = $this->createStub(ShortUrlRedirectionBuilderInterface::class);
-        $redirectBuilder->method('buildShortUrlRedirect')->willReturn(self::LONG_URL);
-
         $this->action = new RedirectAction(
-            $this->urlResolver,
+            $this->redirectLookup,
             $this->requestTracker,
-            $redirectBuilder,
+            $this->redirectBuilder,
             $this->redirectRespHelper,
         );
     }
@@ -57,13 +58,18 @@ class RedirectActionTest extends TestCase
         $expectedResp = new Response\RedirectResponse(self::LONG_URL);
         $request = new ServerRequest()->withAttribute('shortCode', $shortCode);
 
-        $this->urlResolver
+        $this->redirectLookup
             ->expects($this->once())
-            ->method('resolveEnabledShortUrl')
+            ->method('resolveRedirect')
             ->with(
                 ShortUrlIdentifier::fromShortCodeAndDomain($shortCode, ''),
             )
-            ->willReturn($shortUrl);
+            ->willReturn(new RedirectTarget($shortUrl));
+        $this->redirectBuilder
+            ->expects($this->once())
+            ->method('buildShortUrlRedirect')
+            ->with($shortUrl, $request)
+            ->willReturn(self::LONG_URL);
         $this->requestTracker
             ->expects($this->once())
             ->method('trackIfApplicable')
@@ -85,18 +91,49 @@ class RedirectActionTest extends TestCase
     }
 
     #[Test]
+    public function cachedRedirectDoesNotResolveRules(): void
+    {
+        $shortCode = 'abc123';
+        $shortUrl = ShortUrl::withLongUrl(self::LONG_URL);
+        $expectedResp = new Response\RedirectResponse(self::LONG_URL);
+        $request = new ServerRequest()->withAttribute('shortCode', $shortCode);
+
+        $this->redirectLookup
+            ->expects($this->once())
+            ->method('resolveRedirect')
+            ->willReturn(new RedirectTarget($shortUrl, self::LONG_URL, true));
+        $this->redirectBuilder->expects($this->never())->method('buildShortUrlRedirect');
+        $this->redirectBuilder
+            ->expects($this->once())
+            ->method('buildCachedShortUrlRedirect')
+            ->with(self::LONG_URL, true, $request)
+            ->willReturn(self::LONG_URL);
+        $this->requestTracker->expects($this->once())->method('trackIfApplicable');
+        $this->redirectRespHelper
+            ->expects($this->once())
+            ->method('buildRedirectResponse')
+            ->with(self::LONG_URL)
+            ->willReturn($expectedResp);
+
+        $response = $this->action->process($request, $this->createStub(RequestHandlerInterface::class));
+
+        self::assertSame($expectedResp, $response);
+    }
+
+    #[Test]
     public function nextMiddlewareIsInvokedIfLongUrlIsNotFound(): void
     {
         $shortCode = 'abc123';
-        $this->urlResolver
+        $this->redirectLookup
             ->expects($this->once())
-            ->method('resolveEnabledShortUrl')
+            ->method('resolveRedirect')
             ->with(
                 ShortUrlIdentifier::fromShortCodeAndDomain($shortCode, ''),
             )
             ->willThrowException(ShortUrlNotFoundException::fromNotFound(ShortUrlIdentifier::fromShortCodeAndDomain(
                 '',
             )));
+        $this->redirectBuilder->expects($this->never())->method('buildShortUrlRedirect');
         $this->requestTracker->expects($this->never())->method('trackIfApplicable');
         $this->redirectRespHelper->expects($this->never())->method('buildRedirectResponse');
 

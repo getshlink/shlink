@@ -8,6 +8,7 @@ use Doctrine\ORM\Events;
 use Happyr\DoctrineSpecification\Repository\EntitySpecificationRepository;
 use Psr\Container\ContainerInterface;
 use Shlinkio\Shlink\Core\Config\EnvVars;
+use Shlinkio\Shlink\Core\ShortUrl\Cache\ShortUrlCacheInvalidationListener;
 use Shlinkio\Shlink\Core\Visit\Listener\OrphanVisitsCountTracker;
 use Shlinkio\Shlink\Core\Visit\Listener\ShortUrlVisitsCountTracker;
 
@@ -82,6 +83,8 @@ return (static function (): array {
                 'listeners' => [
                     Events::onFlush => [ShortUrlVisitsCountTracker::class, OrphanVisitsCountTracker::class],
                     Events::postFlush => [ShortUrlVisitsCountTracker::class, OrphanVisitsCountTracker::class],
+                    Events::postUpdate => [ShortUrlCacheInvalidationListener::class],
+                    Events::postRemove => [ShortUrlCacheInvalidationListener::class],
                 ],
             ],
             'connection' => $connection,

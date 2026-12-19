@@ -40,6 +40,7 @@
         "shlink/mezzio-valinor": "^1.1",
         "mlocati/ip-lib": "^1.22",
         "pagerfanta/core": "^3.8",
+        "psr/simple-cache": "^3.0",
         "ramsey/uuid": "^4.9",
         "roadrunner/roadrunner": "^3.0",
         "shlinkio/doctrine-specification": "^2.3",
